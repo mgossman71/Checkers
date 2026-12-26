@@ -1,0 +1,59 @@
+name: checkersgame
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: checkersgame-backend:latest
+    container_name: checkersgame-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET}
+      ALLOW_OPEN_REGISTRATION: ${ALLOW_OPEN_REGISTRATION}
+      TRUST_PROXY: ${TRUST_PROXY}
+      COOKIE_SECURE: ${COOKIE_SECURE}
+      COOKIE_NAME: ${COOKIE_NAME}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+      DB_PATH: ${DB_PATH}
+      LOG_LEVEL: ${LOG_LEVEL}
+    volumes:
+      - checkersgame-data:/app/data
+    expose:
+      - "8787"
+    networks:
+      - checkersgame
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8787/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: checkersgame-frontend:latest
+    container_name: checkersgame-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    networks:
+      - checkersgame
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  checkersgame-data:
+
+networks:
+  checkersgame:
+    driver: bridge
